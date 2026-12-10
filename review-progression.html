@@ -80,7 +80,7 @@ function routeRow(meet,gap,ring=false,branch=0){let slots=[];if(ring){for(let u=
 slots.forEach((u,j)=>{let kind=ring&&Math.abs(u-2)<.45?'phone':ring&&Math.abs(u+5)<.5?'blue':ring&&Math.abs(u-9)<.6?'umbrella':null;let p;if(kind){p=character(kind,u,meet,9,{min:u-.25,max:u+.25});if(kind==='umbrella')p.v=-1.2}else {addPerson(u,meet+(j%2)*.6,branch<0?.6: j%2?-1.5:.9,9);p=people[people.length-1]}p.route=true;p.ring=ring;});}
 // Progress is tied to distance; the exponential tail approaches a readable ceiling.
 function difficulty(distance=d){return 1-Math.exp(-Math.max(0,distance)/650)}
-function currentSpeed(distance=d){return speedMultiplier+1.15*difficulty(distance)}
+function currentSpeed(distance=d){return speedMultiplier+(3.15-speedMultiplier)*difficulty(distance)}
 function crowdPhase(distance){const progress=difficulty(distance),phase=(distance%150)/150;return {progress,busy:phase<.25+.47*progress}}
 function streetGap(meet,n){const w=Math.min(width(meet-12),width(meet),width(meet+12));return [1,0,-1,0,1,-1][n%6]*(w/2-.66)}
 function streetRow(meet,n){
@@ -97,14 +97,14 @@ function streetRow(meet,n){
  });
 }
 function spawnRoute(cycle){const base=cycle*LOOP,sections=events(cycle);
-let n=cycle*100,previousGap=0;
+let n=cycle*100;
 for(let meet=base+18;meet<base+LOOP;){
  const phase=crowdPhase(meet),gap=streetGap(meet,n);
  if(!sections.some(e=>meet>e.start-40&&meet<e.end+40))streetRow(meet,n);
  // At minimum steering speed allow the full lateral crossing plus reading time and stagger.
  const nextGap=streetGap(meet+26,n+1),travel=Math.abs(nextGap-gap)/(STEER*(2.5/1.5)*.5);
- const safeSpacing=SPEED*currentSpeed(meet+35)/1.5*(.85+travel)+3.3;
- meet+=Math.max(phase.busy?mix(28,21,phase.progress):35,safeSpacing);previousGap=gap;n++;
+ const safeSpacing=SPEED*(2.5+.65*difficulty(meet+35))/1.5*(.85+travel)+3.3;
+ meet+=Math.max(phase.busy?mix(28,21,phase.progress):35,safeSpacing);n++;
 }
 for(const e of sections){const b=e.start;if(e.type==='fork'){[[36,-2.6,4.4],[58,-4.4,1.65],[80,-2.6,4.4]].forEach(([z,l,r])=>{routeRow(b+z,l,false,-1);routeRow(b+z+2,r,false,1)});routeRow(b+125,.5)}else {const rows=e.type==='tunnel'?[[42,0],[67,4.5],[92,9],[117,-5],[142,0]]:[[44,0],[69,5],[94,9],[119,-5],[139,0]];rows.forEach(([z,g])=>routeRow(b+z,g,true));}pickups.push({x:0,z:e.end+12,taken:false});}}
 function reset(){worldClock=driftPhase=t=d=x=oldX=bonus=immune=wave=hitFlash=0;lives=3;runSeed++;rng=173;routeCycle=0;outfitCounter=0;eventCache.clear();surfaceCache.clear();camera={cx:0,cy:0,angle:0};people=[];pickups=[];popups=[];stats={bumps:0,close:0,pickups:0,restored:0,narrow:false,mixed:false};releaseControls();spawnRoute(routeCycle++);mode='play';paused=false;pauseEl.hidden=true;document.querySelector('#pauseButton').textContent='Pause';document.querySelector('#pauseButton').setAttribute('aria-label','Pause game');veil.hidden=true;document.activeElement?.blur();last=performance.now();updateHUD()}
@@ -180,7 +180,7 @@ function updateHUDContrast(now,force=false){
  }
 }
 function frame(now){let dt=Math.min((now-last)/1000,.05);last=now;const steps=Math.max(1,Math.ceil(dt/(1/120)));for(let i=0;i<steps;i++)step(dt/steps);render();updateHUDContrast(now);requestAnimationFrame(frame)}
-function resize(){W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio,2);canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
+function resize(){W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio,2);canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);hudLayoutAt=0;nextHudSample=0}addEventListener('resize',resize);resize();
 function setPaused(value){if(mode!=='play')return;paused=value;releaseControls();pauseEl.hidden=!paused;document.querySelector('#pauseButton').textContent=paused?'Resume':'Pause';document.querySelector('#pauseButton').setAttribute('aria-label',paused?'Resume game':'Pause game');last=performance.now()}
 addEventListener('keydown',e=>{if(e.key.toLowerCase()==='p'){e.preventDefault();if(!e.repeat)setPaused(!paused);return}if(e.target.matches('input,summary')&&e.key!=='a'&&e.key!=='d')return;let k=e.key.length===1?e.key.toLowerCase():e.key;if([' ','ArrowLeft','ArrowRight','a','d'].includes(k))e.preventDefault();if(k===' '&&!e.repeat){if(mode!=='play')reset();else if(paused)setPaused(false)}keys.add(k)});addEventListener('keyup',e=>keys.delete(e.key.length===1?e.key.toLowerCase():e.key));addEventListener('blur',()=>{releaseControls();if(mode==='play')setPaused(true)});document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')setPaused(true)});document.addEventListener('click',e=>{if(e.target.id==='start')reset()});function setSteering(value){steeringMultiplier=clamp(Number(value),.5,3);document.querySelector('#steering').value=steeringMultiplier;document.querySelector('#steeringValue').textContent=steeringMultiplier.toFixed(2)+'×';rememberControls()}
 function setSpeed(value){speedMultiplier=clamp(Number(value),.75,2.5);document.querySelector('#speed').value=speedMultiplier;document.querySelector('#speedValue').textContent=speedMultiplier.toFixed(2)+'×';document.querySelector('#currentSpeed').textContent=currentSpeed().toFixed(2)+'×';rememberControls()}
